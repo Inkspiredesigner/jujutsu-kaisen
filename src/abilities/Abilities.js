@@ -1,4 +1,6 @@
-export const specialNames={yuji:'Divergent Fist',gojo:'Blue',sukuna:'Dismantle',megumi:'Divine Dogs',yuta:'Rika',nobara:'Resonance',toji:'Investida',maki:'Golpe de Lâmina',mahito:'Transfiguração',todo:'Boogie Woogie',kenjaku:'Manipulação',choso:'Piercing Blood'};
-export const domainNames={gojo:'Unlimited Void',sukuna:'Malevolent Shrine',megumi:'Chimera Shadow Garden',mahito:'Self-Embodiment of Perfection'};
-export function special(f,enemy,combat){if(f.specialCD>0||f.energy<25||f.stun>0||f.hp<=0)return false;f.energy-=25;f.specialCD=5;f.cooldown=.65;combat.strike(f,enemy,{damage:18,range:8,arc:2.8,stun:.65,knock:2,kind:'special'});combat.effects.burst(f.root.position,0x8c6dff,2.4);return true}
-export function domain(f,enemy,combat){if(f.domainCD>0||f.energy<80||f.stun>0||f.hp<=0)return false;f.energy-=80;f.domainCD=30;f.domain=6;f.cooldown=1;combat.camera.cinematic=1.6;combat.effects.burst(f.root.position,0xc35bff,6);combat.message=(domainNames[f.config.id]||'Expansão de Domínio')+'!';combat.messageTime=2;return true}
+// cast/dur em segundos; cd = recarga; cost = aura
+export const abilities={
+lanca:{name:'Lança de maré',type:'proj',dmg:12,cost:20,cd:4,cast:.3,dur:.6,speed:20,range:30,radius:1},
+redemoinho:{name:'Redemoinho',type:'area',dmg:18,cost:35,cd:8,cast:.45,dur:.9,range:4.5},
+brasa:{name:'Brasa errante',type:'proj',dmg:15,cost:25,cd:5,cast:.4,dur:.7,speed:15,range:26,radius:1.2},
+terremoto:{name:'Passo sísmico',type:'area',dmg:22,cost:40,cd:10,cast:.6,dur:1,range:4}};
