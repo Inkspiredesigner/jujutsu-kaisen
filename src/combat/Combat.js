@@ -1,7 +1,20 @@
 import * as THREE from 'three';
-import {special,domain} from '../abilities/Abilities.js';
-export class Combat{constructor(effects,camera){this.effects=effects;this.camera=camera;this.message='';this.messageTime=0;this.hits=0;this.hitTimer=0}
- action(f,e,type){if(f.hp<=0||f.stun>0)return;if(type==='block'){f.block=true;return}if(type==='jump'){f.jump();return}if(type==='dodge'){if(f.dodge<=0&&f.cooldown<=.1){f.dodge=.36;f.cooldown=.45;f.root.position.addScaledVector(new THREE.Vector3(Math.cos(f.facing),0,-Math.sin(f.facing)),1.6);this.effects.burst(f.root.position,0x65baff,.65)}return}if(type==='special'){special(f,e,this);return}if(type==='domain'){domain(f,e,this);return}if(f.cooldown>0)return;let cfg;if(type==='heavy'){cfg={damage:13,range:2.9,arc:1.3,stun:.55,knock:2.4};f.cooldown=.8}else{f.combo=f.comboTimer>0?(f.combo%3)+1:1;f.comboTimer=1.2;cfg={damage:4+f.combo*2,range:2.6,arc:1.65,stun:.18,knock:f.combo===3?1.8:.35};f.cooldown=.25}f.attack={time:.2,cfg,hit:false};f.animTime=0}
- strike(f,e,cfg){if(e.hp<=0)return false;const delta=e.root.position.clone().sub(f.root.position);const dist=delta.length();const dir=new THREE.Vector3(Math.sin(f.facing),0,Math.cos(f.facing));const horizontal=new THREE.Vector3(delta.x,0,delta.z);if(dist>cfg.range||horizontal.length()<.01)return false;if(dir.dot(horizontal.normalize())<Math.cos(cfg.arc/2))return false;if(e.dodge>0)return false;let damage=cfg.damage*(f.domain>0?1.25:1);if(e.block){damage*=.2;e.energy=Math.max(0,e.energy-8);if(e.energy<=0)e.block=false}else{e.stun=Math.max(e.stun,cfg.stun);e.root.position.addScaledVector(horizontal,cfg.knock);this.camera.shake=.18}e.hp=Math.max(0,e.hp-damage);f.energy=Math.min(100,f.energy+6);this.effects.burst(e.root.position,cfg.kind==='special'?0xbd71ff:0xffbc6d,cfg.kind==='special'?2:1);this.hits++;this.hitTimer=1.4;return true}
- update(dt,fighters){this.messageTime=Math.max(0,this.messageTime-dt);this.hitTimer-=dt;if(this.hitTimer<=0)this.hits=0;for(const f of fighters){if(f.attack){f.attack.time-=dt;if(!f.attack.hit&&f.attack.time<=.09){this.strike(f,fighters.find(x=>x!==f),f.attack.cfg);f.attack.hit=true}if(f.attack.time<=0)f.attack=null}if(f.domain>0){f.domain-=dt;const enemy=fighters.find(x=>x!==f);if(enemy.hp>0&&Math.random()<dt*1.7)this.strike(f,enemy,{damage:3,range:14,arc:Math.PI*2,stun:.12,knock:0,kind:'special'})}}}}
-}
+export const moves={
+l0:{anim:'light',dur:.32,hit:.12,dmg:4,range:1.9,kb:2,stun:.35},
+l1:{anim:'light',dur:.32,hit:.12,dmg:4,range:1.9,kb:2,stun:.35},
+l2:{anim:'light',dur:.5,hit:.18,dmg:7,range:2.1,kb:10,stun:.55},
+heavy:{anim:'heavy',dur:.7,hit:.32,dmg:11,range:2.3,kb:13,stun:.65,lift:7},
+air:{anim:'light',dur:.3,hit:.1,dmg:4,range:2,kb:1,stun:.4,lift:3}};
+export function damage(a,d,m,fx,opt={}){
+if(d.inv>0||d.state==='ko')return false;
+const dir=d.pos.clone().sub(a.pos).setY(0).normalize(),front=Math.cos(d.root.rotation.y)*-dir.z+Math.sin(d.root.rotation.y)*-dir.x>0;
+if(d.state==='block'&&front&&!opt.unblockable){
+ if(d.blockT<.18&&!opt.ranged){a.set('stun',.8);d.energy=Math.min(100,d.energy+15);fx.burst(d.pos,0xffffff,2);return false}
+ d.hp-=m.dmg*.12;d.vel.addScaledVector(dir,3);fx.burst(d.pos,0x99aacc,1)}
+else{d.hp-=m.dmg*a.data.power*(a.awake>0?1.3:1);d.set('stun',m.stun);d.vel.copy(dir).multiplyScalar(m.kb);if(m.lift||d.pos.y>.1)d.vel.y=m.lift||3;
+ a.combo++;a.comboT=1.2;a.energy=Math.min(100,a.energy+5);fx.burst(d.pos,a.data.color,1.4);fx.shake=.18}
+if(d.hp<=0){d.hp=0;d.set('ko');a.set('win')}return true}
+export function checkHit(a,d,fx){const m=a.move;if(a.done||a.t<m.hit||a.t>m.hit+.12)return;
+// esfera de golpe contra cápsula do alvo
+const c=new THREE.Vector3(Math.sin(a.root.rotation.y),0,Math.cos(a.root.rotation.y)).multiplyScalar(m.range*.55).add(a.pos);
+if(Math.hypot(c.x-d.pos.x,c.z-d.pos.z)<m.range*.55+.4&&Math.abs(a.pos.y-d.pos.y)<1.8){a.done=true;damage(a,d,m,fx)}}
