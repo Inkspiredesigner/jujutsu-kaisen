@@ -1,52 +1,59 @@
-# Jujutsu Kaisen: Cursed Battle (protótipo)
+# Jujutsu Clash 3D - Etapa 1
 
-Protótipo 3D de luta para navegador, com Gojo e Sukuna usando os dois modelos GLB enviados.
+Protótipo independente e não oficial inspirado em jogos de luta de anime. Sem modelos, áudio ou artes oficiais incluídos.
 
 ## Executar
 
-1. Instale Node.js 18 ou superior.
-2. Extraia a pasta do projeto.
-3. Abra um terminal dentro dela.
-4. Execute `npm install`.
-5. Execute `npm start`.
-6. Abra `http://localhost:3000` no navegador.
+É necessário navegador com WebGL, internet para carregar Three.js pelo CDN e um servidor HTTP local (não abrir index.html com file://).
 
-É necessário estar conectado à internet para carregar Three.js e fontes via CDN.
+Na pasta do projeto:
 
-## Modos
-- **Solo:** escolha Gojo ou Sukuna e lute contra a CPU.
-- **Multiplayer local:** dois jogadores no mesmo teclado.
-- **Multiplayer online (base experimental):** crie/entre em sala por código. Para jogar pela internet fora da rede local, o servidor Node precisa ser publicado em uma hospedagem acessível aos dois jogadores. O protótipo atual sincroniza posição/vida/energia e retransmite ações; ainda não possui autoridade de servidor, interpolação ou proteção contra trapaças.
+```bash
+python -m http.server 8000
+```
 
-## Controles
+Acesse http://localhost:8000 . Alternativamente use a extensão Live Server no VS Code.
 
-Jogador 1:
-- WASD: mover
-- Espaço: pular
-- J: ataque básico
-- K: ataque forte
-- L: técnica especial
-- Shift esquerdo: dash
-- I: defesa
-- U: expansão de domínio
+## Recursos desta etapa
 
-Jogador 2 (modo local):
-- Setas: mover
-- Numpad 1: ataque básico
-- Numpad 2: ataque forte
-- Numpad 3: técnica
-- Numpad 0: domínio
-- Numpad 5: defesa
+- Arena 3D, câmera dinâmica, movimentação 360°, salto, combos de três golpes, ataque forte, defesa, esquiva, stun, knockback e detecção de acerto por distância e ângulo.
+- Solo contra IA, versus local, treinamento, seleção de 12 nomes/personagens configuráveis e duas variações de arena.
+- Energia, vida, temporizador, vitória/derrota, técnicas especiais básicas e expansão de domínio prototipada.
+- Modelos substitutos 3D geométricos, animados proceduralmente. Não são representações oficiais.
 
-## Sobre os modelos enviados
+## Modelos externos
 
-Os dois arquivos GLB foram inspecionados: ambos contêm malhas 3D, mas **não possuem armature/skin nem animações embutidas**. Por isso, o protótipo usa os modelos como malhas estáticas e aplica movimentos procedurais simples no objeto raiz (inclinação, deslocamento, flutuação e avanço). Para golpes com animação corporal real, será necessário obter versões rigadas e animações compatíveis ou rigar os modelos no Blender.
+Edite `src/characters/ModelLoader.js`, no objeto `manifest`, por exemplo:
 
-Os modelos são escalados automaticamente para uma altura visual semelhante. Os assets permanecem em `public/assets/characters/`.
+```js
+export const manifest = {
+  yuji: {
+    path: 'assets/characters/yuji/model.glb',
+    scale: 1,
+    yOffset: 0,
+    animations: { idle:'Idle', run:'Run', attack:'Punch', block:'Block', defeat:'Defeat' }
+  }
+};
+```
 
-## Limitações desta primeira versão
-- Combate inicial por distância/proximidade, ainda sem hitboxes avançadas por membro.
-- Habilidades visuais e dano simplificados.
-- Expansões de domínio com efeitos básicos de arena.
-- Multiplayer online experimental, recomendado apenas para teste.
-- Não é um jogo comercial finalizado.
+GLB/GLTF/FBX são aceitos. O arquivo precisa conter clips de animação compatíveis, ou será necessário adicionar animações. Para GLTF com texturas externas, preserve caminhos relativos. A orientação do modelo deve apontar para +Z. Adapte escala e offset conforme o asset. Utilize apenas arquivos com direitos de uso adequados.
+
+## Limitações conhecidas / etapas futuras
+
+- Os 12 personagens compartilham o mesmo conjunto-base de combate; nomes das técnicas foram mapeados, mas seus efeitos individuais ainda não foram implementados.
+- A expansão de domínio tem bônus de dano, partículas e câmera, mas ainda não troca o cenário nem possui cinemáticas próprias.
+- Animações externas só funcionam quando clips compatíveis são fornecidos; não há biblioteca de animações no ZIP.
+- Ainda não há agarrões, contra-ataques dedicados, combos aéreos, efeitos de som ou habilidades completas específicas.
+- Esta versão não foi testada em navegador real neste ambiente.
+
+## Estrutura
+
+`src/characters`: lutadores, roster e carregador de modelos
+`src/combat`: lógica de golpes e acertos
+`src/abilities`: especiais e domínios provisórios
+`src/ai`: oponente CPU
+`src/camera`: câmera dinâmica
+`src/arena`: arena
+`src/effects`: partículas simples
+`src/ui`: HUD
+`assets`: pastas reservadas a recursos externos
