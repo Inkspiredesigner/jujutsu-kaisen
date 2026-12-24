@@ -1,2 +1,11 @@
-export class AI{constructor(){this.think=0;this.intent='approach';this.strafe=1}update(dt,self,enemy,game){this.think-=dt;const d=self.root.position.distanceTo(enemy.root.position);if(this.think<=0){this.think=.2+Math.random()*.45;const r=Math.random();this.intent=d>3.1?'approach':r<.19?'guard':r<.3?'evade':r<.78?'attack':'circle';this.strafe=Math.random()<.5?-1:1;if(d<3.2&&this.intent==='attack')game.combat.action(self,enemy,Math.random()<.22?'heavy':'basic');if(d<7&&r>.82)game.combat.action(self,enemy,'special');if(self.energy>85&&self.hp<55&&Math.random()<.18)game.combat.action(self,enemy,'domain');if(this.intent==='evade')game.combat.action(self,enemy,'dodge')}self.block=this.intent==='guard'&&d<3.4;const toward=enemy.root.position.clone().sub(self.root.position).setY(0).normalize();const move=toward.clone().multiplyScalar(d>3.1?1:d<1.6?-.7:0);if(this.intent==='circle')move.add({x:-toward.z*this.strafe,y:0,z:toward.x*this.strafe});return move}}
-}
+import {abilities} from '../abilities/abilities.js';
+export function makeAI(){let wait=0,hold={},strafe=1;return(me,foe,dt)=>{
+const out={x:0,z:0},dist=me.pos.distanceTo(foe.pos);wait-=dt;
+if(wait<=0){wait=.18+Math.random()*.2;hold={};const r=Math.random();if(r<.15)strafe*=-1;
+ const can=i=>{const s=abilities[me.data.skills[i]];return me.cd[i]<=0&&me.energy>=s.cost&&(s.type==='proj'?dist>5:dist<s.range)};
+ if(me.energy>=100&&dist<12)out.awaken=true;
+ else if(foe.state==='attack'&&dist<3&&r<.45){if(r<.25)hold.block=true;else{out.dash=true;out.x=strafe}}
+ else if(can(0)&&r<.3)out.s1=true;else if(can(1)&&r<.4)out.s2=true;
+ else if(dist<2.3){if(foe.state==='block'&&r<.5)out.grab=true;else if(foe.state==='stun'||r<.6)out.light=true;else if(r<.75)out.heavy=true}
+ else if(dist>9&&r<.4)out.dash=true;else if(r>.93)out.jump=true}
+if(dist>2)out.z=1;out.x=out.x||(dist<7?strafe*.4:0);return{...out,...hold}}}
