@@ -1,12 +1,17 @@
 import * as THREE from 'three';
-import {loadCharacterModel} from './ModelLoader.js';
-const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.65});
 export class Fighter{
- constructor(scene,config,pos,side){this.scene=scene;this.config=config;this.side=side;this.root=new THREE.Group();this.root.position.set(pos,0,0);scene.add(this.root);this.visual=new THREE.Group();this.root.add(this.visual);this.buildFallback();this.hp=100;this.energy=60;this.stun=0;this.cooldown=0;this.dodge=0;this.block=false;this.attack=null;this.combo=0;this.comboTimer=0;this.yvel=0;this.grounded=true;this.domain=0;this.specialCD=0;this.domainCD=0;this.animTime=0;this.facing=side===1?0:Math.PI;this.root.rotation.y=this.facing;this.load();}
- buildFallback(){const c=this.config;const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.9,5,10),mat(c.cloth));body.position.y=1.23;this.visual.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),mat(0xf0c3a9));head.position.y=2.15;this.visual.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),mat(c.hair));hair.scale.y=.58;hair.position.y=2.39;this.visual.add(hair);this.limbs=[];for(const [x,y,len] of [[-.54,1.55,.75],[.54,1.55,.75],[-.23,.65,.9],[.23,.65,.9]]){const pivot=new THREE.Group();pivot.position.set(x,y,0);const limb=new THREE.Mesh(new THREE.CapsuleGeometry(.14,len,4,7),mat(y>1?c.cloth:0x1b2237));limb.position.y=-len/2;pivot.add(limb);this.visual.add(pivot);this.limbs.push(pivot)}const ring=new THREE.Mesh(new THREE.TorusGeometry(.66,.035,6,32),new THREE.MeshBasicMaterial({color:sideColor(this.side)}));ring.rotation.x=Math.PI/2;ring.position.y=.05;this.root.add(ring)}
- async load(){try{const model=await loadCharacterModel(this.config.id);if(!model)return;this.visual.visible=false;this.root.add(model.root);this.model=model;this.play('idle')}catch(e){console.warn('Modelo não carregado; usando substituto:',e)}}
- play(name){if(!this.model)return;if(this.currentAnim===name)return;const action=this.model.actions[name];if(!action)return;Object.values(this.model.actions).forEach(a=>a.fadeOut(.15));action.reset().fadeIn(.15).play();this.currentAnim=name}
- update(dt,moving){this.stun=Math.max(0,this.stun-dt);this.cooldown=Math.max(0,this.cooldown-dt);this.dodge=Math.max(0,this.dodge-dt);this.specialCD=Math.max(0,this.specialCD-dt);this.domainCD=Math.max(0,this.domainCD-dt);this.comboTimer-=dt;if(this.comboTimer<=0)this.combo=0;this.energy=Math.min(100,this.energy+dt*5);this.animTime+=dt;this.yvel-=22*dt;this.root.position.y+=this.yvel*dt;if(this.root.position.y<=0){this.root.position.y=0;this.yvel=0;this.grounded=true}const active=this.attack||this.stun>0;const phase=this.animTime*11;this.limbs[0].rotation.x=active?-.8: moving?Math.sin(phase)*.7:Math.sin(phase*.2)*.07;this.limbs[1].rotation.x=active?-1.3:moving?-Math.sin(phase)*.7:0;this.limbs[2].rotation.x=moving?Math.sin(phase)*.65:0;this.limbs[3].rotation.x=moving?-Math.sin(phase)*.65:0;this.visual.position.y=Math.sin(phase)* (moving?.05:.018);this.play(this.hp<=0?'defeat':this.stun>0?'hit':this.block?'block':this.attack?'attack':moving?'run':'idle');this.model?.mixer.update(dt)}
- jump(){if(this.grounded&&this.stun<=0){this.yvel=9;this.grounded=false;this.play('jump')}}
-}
-function sideColor(side){return side===1?0x50d5ff:0xff6689}
+constructor(data,asset,x){this.data=data;this.root=new THREE.Group();this.body=asset.model;this.root.add(this.body);
+this.mixer=new THREE.AnimationMixer(this.body);this.clips=asset.clips;this.pos=this.root.position;this.vel=new THREE.Vector3();this.pos.x=x;
+Object.assign(this,{hp:100,energy:50,state:'idle',t:0,move:null,chain:0,cd:[0,0],combo:0,comboT:0,awake:0,inv:0,blockT:0,anim:''})}
+set(state,t=0,move=null){this.state=state;this.t=0;this.len=t;this.move=move;this.done=false}
+get free(){return['idle','walk','run','block'].includes(this.state)}
+face(o){this.root.rotation.y=Math.atan2(o.pos.x-this.pos.x,o.pos.z-this.pos.z)}
+animate(dt){const s=this.state,key={attack:this.move?.anim,cast:'skill',dash:'dash',grab:'light'}[s]||s,clip=this.clips[key]||this.clips.idle;
+if(clip&&this.anim!==s+key){this.mixer.stopAllAction();const a=this.mixer.clipAction(clip);if(['ko','attack','cast'].includes(s)){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true}a.play();this.anim=s+key}
+this.mixer.update(dt);
+// movimento procedural para o que não tem clipe
+const b=this.body,k=this.len?Math.sin(Math.min(1,this.t/this.len)*Math.PI):0,w=performance.now()/90,l=b.userData.limbs;
+b.rotation.x=this.clips[key]?0:s==='ko'?-1.5:s==='stun'?-.3:s==='attack'?k*.3:s==='run'||s==='dash'?.25:0;
+if(l){const run=s==='run'||s==='walk'?Math.sin(w)*.8:0;l[0].rotation.x=s==='block'?-1.8:run;l[1].rotation.x=s==='block'?-1.8:-run;l[2].rotation.x=-run;l[3].rotation.x=run;
+if(s==='attack'){const i=this.move.anim==='heavy'?3:this.chain%2;l[i].rotation.x=-1.7*k}if(s==='cast'||s==='grab')l[0].rotation.x=l[1].rotation.x=-1.5}
+if(s==='win')b.position.y=Math.abs(Math.sin(w/3))*.3}}
